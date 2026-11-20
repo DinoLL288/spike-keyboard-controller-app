@@ -49,7 +49,6 @@ class Engine {
     this.broadcasts = {};
     this.motorSpeeds = {};
     this._lastMotorCmd = {}; // port -> signed speed
-  }
     this.cond_hats = [];
     this.t0 = 0;
     this.running = false;
