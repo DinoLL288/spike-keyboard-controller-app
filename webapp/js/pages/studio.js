@@ -1176,4 +1176,44 @@ document.getElementById('saveOkBtn').addEventListener('click', finishSave);
   if (panelSave) panelSave.addEventListener('click', () => log.download());
   if (clearBtn) clearBtn.addEventListener('click', () => { log.clear(); render(); });
   if (closeBtn) closeBtn.addEventListener('click', close);
+
+  // Report-error button: opens a pre-filled GitHub issue with the captured error + log.
+  const reportBtn = document.getElementById('reportErrBtn');
+  let lastError = null;
+  function showReportBtn(err) {
+    lastError = err || lastError;
+    if (reportBtn) reportBtn.classList.remove('hidden');
+  }
+  function buildIssueUrl(err) {
+    const title = 'Block Studio error: ' + ((err && (err.message || err)) || 'unknown error');
+    const ua = (typeof navigator !== 'undefined') ? navigator.userAgent : '';
+    const logText = (typeof log.text === 'function') ? log.text() : '';
+    const body = [
+      '## What happened',
+      '',
+      String(err && (err.stack || err.message || err)),
+      '',
+      '## Environment',
+      '- URL: ' + (typeof location !== 'undefined' ? location.href : ''),
+      '- User agent: ' + ua,
+      '',
+      '## Recent log (truncated)',
+      '```',
+      logText.slice(-4000),
+      '```',
+      '',
+      'Reported via the in-page "Report error" button.',
+    ].join('\\n');
+    const params = new URLSearchParams({ title: title.slice(0, 120), body: body.slice(0, 6000) });
+    return 'https://github.com/DinoLL288/spike-keyboard-controller-app/issues/new?' + params.toString();
+  }
+  if (reportBtn) {
+    reportBtn.addEventListener('click', () => {
+      const url = buildIssueUrl(lastError);
+      try { window.open(url, '_blank', 'noopener'); } catch (e) { location.href = url; }
+    });
+  }
+  window.addEventListener('error', (e) => { log.error('window error', e && e.error || e.message); showReportBtn(e && e.error || e); });
+  window.addEventListener('unhandledrejection', (e) => { log.error('unhandled rejection', e && e.reason); showReportBtn(e && e.reason); });
 })();
+
