@@ -241,6 +241,12 @@ const rotation = {};
 const prevAngle = {};
 let logLines = 0;
 let logClearAt = 600;
+// Full terminal history, kept separately from the on-screen log: the
+// on-screen log wipes itself after 600 lines, so downloading from the
+// DOM would lose everything before that. This keeps the entire session
+// (capped at 5000 lines) for the Download log button.
+const logHistory = [];
+const LOG_HISTORY_MAX = 5000;
 
 // ==========================================================================
 // LOG
@@ -248,15 +254,40 @@ let logClearAt = 600;
 const logBox = $('log');
 function log(text, cls) {
   const ts = '[' + new Date().toLocaleTimeString([], {hour12:false}) + '] ';
+  const line = ts + text;
+  logHistory.push(line);
+  if (logHistory.length > LOG_HISTORY_MAX) logHistory.splice(0, logHistory.length - LOG_HISTORY_MAX);
   const span = document.createElement("span");
   span.className = cls || "";
-  span.textContent = ts + text + "\n";
+  span.textContent = line + "\n";
   logBox.appendChild(span);
   logLines++;
   if (logLines > logClearAt) { logBox.textContent = ''; logLines = 0; }
   logBox.scrollTop = logBox.scrollHeight;
-  $('logCount').textContent = 'lines: ' + logLines;
+  $('logCount').textContent = 'lines: ' + logLines + '  (saved: ' + logHistory.length + ')';
 }
+function downloadLog() {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const header = [
+    'SPIKE Keyboard Controller — terminal log',
+    'Downloaded: ' + new Date().toISOString(),
+    'Hub: ' + (connectName || '(not connected)') + '  ·  Protocol: ' + (hub.protocol || '-'),
+    'Mode: ' + mode + '  ·  Speed: ' + speed + '%',
+    'Lines: ' + logHistory.length,
+    '',
+  ].join('\n');
+  const blob = new Blob([header + logHistory.join('\n') + '\n'], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'spike-keyboard-log-' + stamp + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  log('Log downloaded (' + logHistory.length + ' lines).');
+}
+$('logDownloadBtn').addEventListener('click', downloadLog);
 
 // ==========================================================================
 // STATS  (same keys as desktop stats.py)
@@ -437,8 +468,20 @@ hub.onLog = (msg) => log(msg);
 hub.onDisconnect = () => {
   connected = false;
   stopRamp();
+  lastAxis = null;
   try { refreshHeader(); } catch (e) { }
-  log('Hub disconnected — reconnect to continue.', 'err');
+  log('Link dropped — trying to reconnect automatically…', 'err');
+};
+hub.onReconnect = () => {
+  connected = true;
+  connectName = hub.connectedName || connectName;
+  lastAxis = null;
+  try { applyProfile(); } catch (e) {}
+  $('connectBtn').disabled = true;
+  $('disconnectBtn').disabled = false;
+  $('scanBtn').disabled = false;
+  try { refreshHeader(); } catch (e) { }
+  log('Reconnected — drive again to move.', 'ok');
 };
 hub.onAttach = (dm) => { Object.keys(motors).forEach(k=>delete motors[k]); Object.assign(motors,dm); bump('motor_checks'); renderMotorCheck(); };
 hub.onState = (st) => {
