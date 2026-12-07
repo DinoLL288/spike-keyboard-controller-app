@@ -147,6 +147,10 @@ HUB_NAME_KEYWORDS = ("hub", "spike", "technic", "lego", "mindstorms", "boost")
 # ---------------------------------------------------------------------------
 SCAN_TIMEOUT = 5.0            # seconds
 CONNECT_TIMEOUT = 10.0        # seconds
+# Link watchdog: the bridge sends a state: report ~1x/second, so silence
+# longer than this means the link is dead even if Bleak never fires its
+# disconnect callback. The GUI checks this in its 1-second tick.
+LINK_WATCHDOG_SECONDS = 6.0
 # How long between key re-press repeats before we stop re-sending a command
 # that has not changed. (We only send a command when the target state changes.)
 COMMAND_DEDUPE = True
