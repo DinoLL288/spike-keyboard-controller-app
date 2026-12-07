@@ -1,44 +1,72 @@
-# SPIKE Keyboard Controller
+# SPIKE Keyboard Controller + Block Studio
 
-Drive a **LEGO SPIKE Prime** robot from your Mac keyboard (WASD) over Bluetooth, without the LEGO App.
+Drive a **LEGO SPIKE Prime** robot from your keyboard, or code it with blocks — without the LEGO app.
 
-This project is a from-scratch BLE radio + upload pipeline plus a full desktop GUI. It does not use any LEGO SDK on the computer — every protocol byte (COBS framing, CRC, file upload, motor bridge) is implemented here against the official, LEGO-published SPIKE Prime protocol docs.
+Two apps, one hub, no LEGO SDK on the computer. The desktop app and the web pages both talk to the hub over Bluetooth Low Energy, using the LEGO-published SPIKE Prime protocol (COBS framing, CRC, file upload, motor bridge) implemented from scratch here.
+
+## The two apps
+
+| App | What it does | Where it runs |
+| --- | --- | --- |
+| **Keyboard Controller** | Drive the robot with WASD, with a live log, motor check, speed, 2WD / 4WD and per-motor reverse | Web, and as a Mac desktop app |
+| **Block Studio** | Drag-and-drop Blockly coding for the hub — motors, movement, lights, sounds, sensors, loops, logic, variables, plus a keyboard-drive block the LEGO app doesn't have. Save / open `.llsp3` programs and run them live on the hub | Web only |
 
 ## Try it in your browser — no install
 
-The app runs as a plain web page (Web Bluetooth, no download):
+Web Bluetooth, no download. Chrome / Edge on any OS, and Safari 17+.
 
-- **Keyboard Controller**: https://dinoll288.github.io/spike-keyboard-controller-app/keyboard.html
-- Landing page: https://dinoll288.github.io/spike-keyboard-controller-app/
+- **Landing page:** https://dinoll288.github.io/spike-keyboard-controller-app/
+- **Keyboard Controller:** https://dinoll288.github.io/spike-keyboard-controller-app/keyboard.html
+- **Block Studio:** https://dinoll288.github.io/spike-keyboard-controller-app/block-studio.html
 
-Works in Chrome/Edge on any OS (and Safari 17+). Click **SCAN**, pick your Hub, then drive
-(WASD + Space) — straight over the air, no computer software needed.
+Click **SCAN**, pick your hub, then drive or run your blocks. The web pages only update while the page is open — if the tab closes, the connection stops.
 
-## Get the ready-to-run app (for friends / class) — ONE command, no warnings
+## Get the Mac desktop app
 
-On any Mac, open Terminal and paste this single line:
+The desktop app is the Keyboard Controller only. Block Studio is web-only.
+
+On any Mac, open Terminal and paste this one line:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/DinoLL288/spike-keyboard-controller-app/main/release/python/install.sh)"
 ```
 
-It installs **SPIKE Keyboard Controller** to `~/Documents/SPIKE_Apps`. The `.command` file sits right there — just double-click it. macOS never shows a "cannot verify" warning.
+It installs to `~/Documents/SPIKE_Apps`. Double-click `SPIKE Keyboard Controller.command` to launch it.
 
-Why: web-browser downloads get a hidden quarantine stamp, so macOS 26 blocks even `.command` files. `curl` (used above) never stamps files, so nothing is ever checked. See `release/python/README.txt` for the full explainer.
+Why one line, and why no macOS warning: browser downloads get a quarantine flag, so macOS 26 blocks even `.command` files. `curl` never stamps files, so nothing is ever checked. First run does a ~1 minute setup (needs internet once); after that it runs offline.
 
-## What it does
+Or clone the repo and run it from source — see [Run from source](#run-from-source) below.
 
-- Scans for the SPIKE Prime hub over BLE (`fd02` service), connects, and uploads a small MicroPython **motor bridge** program into program slot 0.
-- The bridge listens on `hub.config["module_tunnel"]` and runs `motor.run(port, velocity)` for each motor command.
-- Your keyboard (W, A, S, D + Space) or the on-screen WASD pad turns into tank-drive speeds: forward, reverse, left/right turn and diagonal combinations.
-- Live terminal-style log shows the whole handshake, the bridge upload, hub console output, motor commands and errors in real time.
-- **Motor check**: the hub reports which ports actually have devices attached (`device.device_id`), so you know the motors are plugged in before you drive.
+## How driving works
 
-## Requirements
+- Press **SCAN**, select your hub, press **CONNECT**, check the **MOTOR CHECK** line — it shows which ports actually have motors attached, so you know they're plugged in before you drive.
+- The app uploads a small MicroPython **motor bridge** program into program slot 0. The bridge listens on the hub's module tunnel and runs `motor.run(port, velocity)` for each drive command.
+- Your keyboard turns into tank drive: forward, reverse, left / right turn, and diagonal combinations.
 
-- macOS
-- A LEGO SPIKE Prime (or Robot Inventor) hub with motors plugged into the configured ports (default: `C` = left, `D` = right)
-- Python 3.9+ (Python 3.9, 3.10, 3.11, 3.12 and 3.13 are all supported)
+### Controls
+
+| Key | Does |
+| --- | --- |
+| **W** | Forward |
+| **S** | Reverse |
+| **A / D** | Turn left / right |
+| **Space** | Handbrake — toggles stop / release |
+| **↑ / ↓** | Speed up / down, in 10% steps |
+| **Q** | Quit (desktop app) |
+
+The on-screen WASD pad always works too. Physical keyboard input works while the app window is focused; enabling macOS Input Monitoring also allows it in the background.
+
+### Drive setup
+
+- **Speed:** 0–100%, default 50%. Change it with the slider or ↑ / ↓.
+- **2WD / 4WD:** default 2WD, motors on ports **C** (left) and **D** (right). 4WD adds the rear motors on ports **B** and an optional second rear port.
+- **Reverse per motor:** flip any motor's direction from the GUI if it's mounted the other way round.
+- **Turn strength:** a slider on the web page sets how sharp corners are.
+- **Stats:** the web page tracks this session and all-time totals — drive time, motor rotation, handbrake pulls. The desktop app has a stats page too.
+
+## Run from source (Mac desktop app)
+
+Requirements: macOS 12+, a LEGO SPIKE Prime (or Robot Inventor) hub with motors on the configured ports, Python 3.9+.
 
 ```bash
 python3 -m venv .venv
@@ -46,34 +74,43 @@ python3 -m venv .venv
 ./.venv/bin/python main.py
 ```
 
-Press **SCAN**, select your Hub, press **CONNECT**, check the **MOTOR CHECK** line, then drive with **W/A/S/D** (Space = stop, Q/Esc = quit).
+Press **SCAN**, select your hub, press **CONNECT**, check **MOTOR CHECK**, then drive.
 
-Physical keyboard input works while the app window is focused; enabling macOS Accessibility input monitoring also allows it in the background. The on-screen pad always works.
+On first use macOS asks twice, once each: **Input Monitoring** (so WASD reaches the app) and **Bluetooth** (so it can find the hub). Both are normal, one-time permissions.
 
 ## Key files
 
-| File                 | Purpose |
-|----------------------|---------|
-| `main.py`            | Entry point, wiring the GUI, BLE hub and keyboard together |
-| `gui.py`             | Dark-themed tkinter UI + live log + on-screen controller |
-| `lego_hub.py`        | BLE protocol: COBS framing, SPIKE Prime file upload, tunnel commands |
-| `keyboard_controller.py` | pynput keyboard listener → drive commands |
-| `config.py`          | All tunables + the on-hub motor bridge MicroPython script |
-| `diagnose_hub.py`    | Ad-hoc GATT inspection of a hub |
-| `setup.py`           | py2app config for building a distributable macOS `.app` |
-| `build_release.sh`   | Builds the `.app` bundle + release ZIP (requires py2app) |
-| `build_python_edition.sh` | Builds the zero-warning Python-edition ZIP (the recommended shareable build) |
-| `release/python/install.sh` | One-line installer script fetched by the terminal command above |
+| File / folder | Purpose |
+| --- | --- |
+| `main.py` | Entry point — tkinter GUI + asyncio loop, so Bluetooth never freezes the UI |
+| `gui.py` | Dark-themed desktop UI, live log, on-screen pad, drive / motor / stats pages |
+| `lego_hub.py` | BLE protocol: COBS framing, SPIKE Prime file upload, tunnel commands |
+| `keyboard_controller.py` | Keyboard listener (W/A/S/D, Space, Q) → drive commands |
+| `config.py` | All tunables, drive ports, BLE UUIDs, and the on-hub motor bridge script |
+| `webapp/` | The browser site: `index.html`, `keyboard.html`, `block-studio.html`, `js/`, `css/`, `sounds/` |
+| `webapp/js/hub/spike-hub.js` | Web Bluetooth hub connection, shared by both web apps |
+| `webapp/js/pages/keyboard.js` | Web Keyboard Controller page |
+| `webapp/js/pages/studio.js` + `webapp/js/engine/` | Block Studio page and its program runner |
+| `webapp/vendor/blockly/` | Bundled Blockly (Apache 2.0, Google) + SPIKE block definitions |
+| `block_studio/` | Desktop Block Studio preview / demo files |
+| `diagnose_hub.py` | Ad-hoc GATT inspection of a hub |
+| `build_deck.py` | Builds the class presentation (`SPIKE_Block_Studio_Presentation.pptx`, saved next to the script) |
+| `pptx_body_lean.py` | Shorter deck body, used as a fragment inside the deck builder |
+| `setup.py` | py2app config for a distributable macOS `.app` |
+| `build_release.sh` | Builds the `.app` bundle + release ZIP (requires py2app) |
+| `build_python_edition.sh` | Builds the zero-warning Python-edition ZIP — the recommended shareable build |
+| `build_edition/release.sh` | Publishes a Python-edition ZIP as a GitHub release |
+| `release/python/install.sh` | One-line installer fetched by the Terminal command above |
 
 ## Building for sharing
 
-The recommended distributable is the **Python edition** — plain source + launcher so macOS never runs Gatekeeper on it:
+The recommended distributable is the **Python edition** — plain source + launcher, so macOS never runs Gatekeeper on it:
 
 ```bash
 ./build_python_edition.sh        # -> dist/Python-Edition.zip
 ```
 
-To also build the classic double-click `.app` bundle (these show the macOS "cannot verify" prompt on newest macOS unless notarized):
+To also build the classic double-click `.app` bundle (shows the macOS "cannot verify" prompt on newest macOS unless notarized):
 
 ```bash
 ./.venv/bin/pip install py2app
@@ -89,33 +126,19 @@ To also build the classic double-click `.app` bundle (these show the macOS "cann
 - Drive commands are sent as tunnel messages (`0x32`) with a compact ASCII payload, e.g. `2C+050D+050`.
 - Hub↔app tunnel replies (`0x33`) carry `rdy` acks and `attach:` motor reports.
 
----
+## Troubleshooting
 
-## One-command download (Terminal)
-
-```bash
-cd ~/Downloads && rm -rf spike-keyboard-controller-app spike-src.zip \
-  && curl -L -o spike-src.zip https://github.com/DinoLL288/spike-keyboard-controller-app/archive/refs/heads/main.zip \
-  && unzip -q spike-src.zip && mv spike-keyboard-controller-app-main spike-keyboard-controller-app \
-  && rm spike-src.zip && echo "done -> ~/Downloads/spike-keyboard-controller-app"
-```
-
-Or clone with history:
-
-```bash
-cd ~/Downloads && rm -rf spike-keyboard-controller-app \
-  && git clone https://github.com/DinoLL288/spike-keyboard-controller-app.git spike-keyboard-controller-app
-```
-
-Then launch:
-
-```bash
-open "$HOME/Downloads/spike-keyboard-controller-app/SPIKE_Apps"
-```
+- **Hub not found:** hub is on, close by, and not already connected to the LEGO app or another device. Press SCAN again.
+- **MOTOR CHECK says none detected:** motors aren't plugged into the ports the app expects (default C / D) — check the ports, or change them in the drive setup.
+- **Keys do nothing:** click the app window first. For background keys on the desktop app, allow Input Monitoring in System Settings → Privacy & Security.
+- **Web page won't connect:** use Chrome / Edge, or Safari 17+. Web Bluetooth isn't in Firefox.
+- **Block Studio error:** use the in-page **Report error** button — it opens a pre-filled GitHub issue with the error and log. You can also download the log with **Save log**.
+- **Something else broke:** [open an issue](https://github.com/DinoLL288/spike-keyboard-controller-app/issues) or use the [feedback form](https://forms.gle/WJnGVSevHWTZQEFW8).
 
 ## License
 
-This project is **proprietary and source-available, not open source**. You may download and
-use it **unmodified** for personal, non-commercial purposes. You may **not** modify it,
-create derivative works, or redistribute it, and commercial use is not permitted.
-See [LICENSE](LICENSE) for the full terms.
+This repository has **different licenses for different parts** — don't assume one license covers everything.
+
+- **Keyboard Controller** (the desktop app and its original code): proprietary, source-available. You may download and use it **unmodified** for personal, non-commercial purposes. You may **not** modify it, create derivative works, or redistribute it, and commercial use is not permitted. See [LICENSE.keyboard-controller](LICENSE.keyboard-controller).
+- **Block Studio**: MIT. See [LICENSE.block-studio](LICENSE.block-studio).
+- **Third-party code and assets** (Blockly, LEGO/SPIKE assets, sounds): under their original licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE](LICENSE) for the split.

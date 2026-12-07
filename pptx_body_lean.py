@@ -19,7 +19,7 @@ draw_box(sl, 6.9, 4.4, 6.0, 1.2, PURPLE, 'Keyboard Controller', 16, WHITE, 0.25)
 # ═════════════════════════════════════════════════════════════════════════════
 sl = prs.slides.add_slide(BLANK); set_bg(sl, NAVY)
 add_text(sl, 0.5, 0.4, 12, 0.7, 'Keyboard Controller', 36, True, BLUE)
-add_bullets(sl, 0.5, 1.6, 6.2, 094, [
+add_bullets(sl, 0.5, 1.6, 6.2, 2.94, [
     ('', 'Drive with W A S D + Space to stop'),
     ('', 'Speed keys 1-9'),
     ('', 'Talks straight to the SPIKE hub over Bluetooth'),
@@ -60,7 +60,7 @@ add_text(sl, 0.5, 0.4, 12, 0.7, 'Way 1 - In the Browser', 36, True, BLUE)
 add_text(sl, 0.5, 1.3, 12, 0.6,
          'No install, no download, no Terminal - just open the page.', 15, False, LGRAY2)
 add_code(sl, 0.5, 2.1, 12, 0.9,
-         'open https://dinoll288.github.io/spike-keyboard-controller/',
+         'open https://dinoll288.github.io/spike-keyboard-controller-app/',
          16, BLUE, NAVY2)
 add_bullets(sl, 0.5, 3.4, 12, 2.6, [
     ('', 'Pick Block Studio or Keyboard Controller'),
@@ -74,8 +74,8 @@ add_bullets(sl, 0.5, 3.4, 12, 2.6, [
 # ═════════════════════════════════════════════════════════════════════════════
 sl = prs.slides.add_slide(BLANK); set_bg(sl, NAVY)
 add_text(sl, 0.5, 0.4, 12, 0.7, 'Way 2 - One-Line Install', 36, True, GREEN)
-add_code(sl, 0.5, 1.5, 12,  steward图片,  -a,
-         'bash -c "$(curl -fsSL https://raw.githubusercontent.com/DinoLL288/spike-keyboard-controller/main/release/python/install.sh)"',
+add_code(sl, 0.5, 1.5, 12, 0.9,
+         'bash -c "$(curl -fsSL https://raw.githubusercontent.com/DinoLL288/spike-keyboard-controller-app/main/release/python/install.sh)"',
          15, GREEN, NAVY2)
 add_bullets(sl, 0.5, 3.2, 12, 3.0, [
     ('', 'Installs to ~/Documents/SPIKE_Apps'),

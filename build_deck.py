@@ -8,7 +8,9 @@ Anything the LEGO SPIKE Education app already does is intentionally left out.
 Regenerate with:  ./.venv/bin/python build_deck.py
 """
 from pptx import Presentation
+from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
+from pathlib import Path
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
@@ -192,7 +194,7 @@ add_text(sl, 0.5, 2.3, 12, 0.9, 'Block Studio', 26, True, BLUE)
 add_bullets(sl, 0.8, 3.3, 11.5, 0.5, [
     ('', 'Drag-and-drop Blockly editor -- make programs, run them on the hub'),
 ], 15, WHITE, 4)
-add_text(sl, 0.5, 4.此次活动, 12, 0.9, 'Keyboard Controller', 26, True, GREEN)
+add_text(sl, 0.5, 4.3, 12, 0.9, 'Keyboard Controller', 26, True, GREEN)
 add_bullets(sl, 0.8, 5.2, 11.5, 0.5, [
     ('', 'Drive your robot with the WASD keys -- no tapping, just typing'),
 ], 15, WHITE, 4)
@@ -244,7 +246,7 @@ add_bullets(sl, 0.6, 4.2, 12, 2.5, [
 # ============================================================================
 sl = prs.slides.add_slide(BLANK); set_bg(sl, NAVY)
 add_text(sl, 0.5, 0.4, 12, 0.7, 'Way 1 - In the Browser (no install)', 34, True, WHITE)
-add_code(sl, 0.5, 1.6, 12, 0.7, 'https://dinoll288.github.io/spike-keyboard-controller/', 15, LGRAY2, NAVY2)
+add_code(sl, 0.5, 1.6, 12, 0.7, 'https://dinoll288.github.io/spike-keyboard-controller-app/', 15, LGRAY2, NAVY2)
 add_text(sl, 0.5, 2.7, 12, 0.5, 'Open this link, click Block Studio or Keyboard Controller, done.', 16, False, WHITE)
 add_text(sl, 0.5, 3.7, 12, 0.5, 'Works in Chrome, Edge or Safari on any Mac in the room.', 14, False, LGRAY2)
 
@@ -256,7 +258,7 @@ add_text(sl, 0.5, 0.4, 12, 0.7, 'Way 2 - One-Line Install (macOS)', 34, True, WH
 add_text(sl, 0.5, 1.4, 12, 0.6, 'Open Terminal and paste this single line:', 18, False, WHITE)
 add_code(sl, 0.3, 2.5, 12.7, 1.36,
          'bash -c "$(curl -fsSL https://raw.githubusercontent.com/DinoLL288/'
-         'spike-keyboard-controller/main/release/python/install.sh)"', 16, WHITE, NAVY2)
+         'spike-keyboard-controller-app/main/release/python/install.sh)"', 16, WHITE, NAVY2)
 add_bullets(sl, 0.6, 4.4, 12, 2.5, [
     ('\U0001F513', 'Installs both apps to ~/Documents/SPIKE_Apps'),
     ('\U0001F512', 'Clears the macOS quarantine so it opens with no warnings'),
@@ -287,8 +289,8 @@ add_text(sl, 0.5, 1.6, 12, 0.6, 'Block Studio - blocks on your Mac, live on the 
 add_text(sl, 0.5, 2.4, 12, 0.6, 'Keyboard Controller - drive with WASD, no LEGO app.', 16, False, GREEN)
 add_text(sl, 0.5, 3.8, 12, 0.6, 'Questions?', 22, True, PURPLE)
 add_text(sl, 0.5, 4.6, 12, 0.6,
-         'https://dinoll288.github.io/spike-keyboard-controller/', 16, False, LGRAY2)
+         'https://dinoll288.github.io/spike-keyboard-controller-app/', 16, False, LGRAY2)
 
-out = '/Users/lukeligman/Documents/Default Project/spike_keyboard_controller/SPIKE_Block_Studio_Presentation.pptx'
+out = str(Path(__file__).resolve().parent / 'SPIKE_Block_Studio_Presentation.pptx')
 prs.save(out)
 print('Saved ->', out)

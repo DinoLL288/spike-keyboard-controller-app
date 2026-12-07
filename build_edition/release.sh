@@ -21,7 +21,7 @@ SPIKE Keyboard Controller + Block Studio, fresh from today's fixes.
 Open Terminal (Cmd+Space → "Terminal") and paste:
 
 ```
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/DinoLL288/spike-keyboard-controller/main/release/python/install.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/DinoLL288/spike-keyboard-controller-app/main/release/python/install.sh)"
 ```
 
 It downloads the latest release, installs it to `~/Documents/SPIKE_Apps`, and clears any quarantine flags — so there is **no Apple "cannot verify" warning**, ever. Then just double-click `Block Studio.command` or `SPIKE Keyboard Controller.command`.
@@ -39,7 +39,7 @@ PYEOF
 JSON=$(python3 -c "import json,sys; print(json.dumps({'tag_name': sys.argv[1], 'name': 'v2.2.4', 'body': sys.argv[2], 'draft': False, 'prerelease': False}))" "$TAG" "$BODY")
 
 RESP=$(curl -s -X POST -H "Authorization: token $TOKEN" -H "Accept: application/vnd.github.v3+json" \
-  https://api.github.com/repos/DinoLL288/spike-keyboard-controller/releases \
+  https://api.github.com/repos/DinoLL288/spike-keyboard-controller-app/releases \
   -d "$JSON" 2>/dev/null)
 
 ID=$(echo "$RESP" | python3 -c "import json,sys; r=json.load(sys.stdin); print(r.get('id',''))")
@@ -48,7 +48,7 @@ if [ -z "$ID" ]; then echo "$RESP" | head -20; exit 1; fi
 
 curl -s -X POST -H "Authorization: token $TOKEN" -H "Content-Type: application/zip" \
   --data-binary @dist/Python-Edition.zip \
-  "https://uploads.github.com/repos/DinoLL288/spike-keyboard-controller/releases/$ID/assets?name=Python-Edition.zip" \
+  "https://uploads.github.com/repos/DinoLL288/spike-keyboard-controller-app/releases/$ID/assets?name=Python-Edition.zip" \
   | python3 -c "import json,sys; a=json.load(sys.stdin); print('asset id:', a.get('id'), 'name:', a.get('name'), 'size:', a.get('size'))"
 
-echo "Done: https://github.com/DinoLL288/spike-keyboard-controller/releases/tag/v2.2.4"
+echo "Done: https://github.com/DinoLL288/spike-keyboard-controller-app/releases/tag/v2.2.4"
