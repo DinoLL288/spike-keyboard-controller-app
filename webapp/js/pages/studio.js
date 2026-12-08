@@ -13,7 +13,7 @@
 // exists and its top-level scope is private (nothing leaks to window).
 // ---------------------------------------------------------------------
 
-import { Engine, parseWorkspace } from '../engine/index.js';
+import { Engine, parseWorkspace } from '../engine/index.js?v=3';
 
 // -- Web bridge: Block Studio runs 100% in the browser. The hub talks over
 //    Web Bluetooth (Chrome / Edge / Safari 17+ on a Mac), the engine runs in

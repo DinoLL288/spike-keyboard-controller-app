@@ -11,6 +11,6 @@
 // web Block Studio engine can be understood one concern at a time.
 // ---------------------------------------------------------------------
 
-export { Engine } from './engine.js?v=2';
-export { parseWorkspace, normKey } from './parser.js?v=2';
-export { BLOCK_MAP, DEG_PER_CM } from './constants.js?v=2';
+export { Engine } from './engine.js?v=3';
+export { parseWorkspace, normKey } from './parser.js?v=3';
+export { BLOCK_MAP, DEG_PER_CM } from './constants.js?v=3';

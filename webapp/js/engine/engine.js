@@ -11,9 +11,9 @@
 // web Block Studio engine can be understood one concern at a time.
 // ---------------------------------------------------------------------
 
-import { _hubDistance, _mmToUnit } from './helpers.js?v=2';
-import { DEG_PER_CM, COLOR_NAMES, MOTOR_DEG_PER_SEC } from './constants.js?v=2';
-import { normKey } from './parser.js?v=2';
+import { _hubDistance, _mmToUnit } from './helpers.js?v=3';
+import { DEG_PER_CM, COLOR_NAMES, MOTOR_DEG_PER_SEC } from './constants.js?v=3';
+import { normKey } from './parser.js?v=3';
 
 function pct(value) {
   const n = Math.round(parseFloat(value));
@@ -269,6 +269,7 @@ class Engine {
         if (this.pressed.has('space')) { l = 0; r = 0; }  // handbrake
         l = Math.max(-100, Math.min(100, l));
         r = Math.max(-100, Math.min(100, r));
+        l += 0; r += 0;  // turn -0 into 0 so the log doesn't show "-0"
         if (ports) {
           // Right motor is mounted opposite, so it gets -r by default;
           // the reverse checkboxes flip each motor on top of that.
