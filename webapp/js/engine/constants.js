@@ -155,7 +155,7 @@ const FIELD_MAP = {
   keyboard_when_key_pressed: { KEY: 'key' },
   keyboard_while_key_pressed: { KEY: 'key' },
   keyboard_while_key_blank: {},
-  keyboard_drive_wasd: { SPEED: 'speed' },
+  keyboard_drive_wasd: { SPEED: 'speed', TURN: 'turn', REVSPEED: 'revspeed', LEFT: 'left', RIGHT: 'right', REVLEFT: 'revleft', REVRIGHT: 'revright', KEYS: 'keys' },
   spike_when_button_pressed: { BUTTON: 'button' },
   math_change: { VAR: 'var', DELTA: 'delta' },
 };
