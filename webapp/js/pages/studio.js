@@ -33,10 +33,15 @@ const log = window.BSLOG || {
 
 // Surprise link loss: halt programs, refresh the header, say so.
 hub.onDisconnect = () => {
-  log.warn('hub: disconnected unexpectedly');
+  log.warn('hub: disconnected unexpectedly — auto-reconnecting');
   try { if (engine) engine.stop(); } catch (e) { log.error('engine stop on disconnect failed', e); }
   try { refreshHeader(); } catch (e) { log.error('refreshHeader on disconnect failed', e); }
-  setStatus('Hub disconnected — reconnect to continue.');
+  setStatus('Hub disconnected — reconnecting…');
+};
+hub.onReconnect = () => {
+  log.info('hub: reconnected');
+  try { refreshHeader(); } catch (e) { log.error('refreshHeader on reconnect failed', e); }
+  setStatus('Reconnected — press Run to start your program again.');
 };
 
 // Everything the hub reports (connect progress, motor bridge steps, commands).
