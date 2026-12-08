@@ -225,6 +225,67 @@
       };
     }
 
+    // ----- shared hub (same Bluetooth connection across pages) ----------
+    // A live GATT connection cannot survive a page navigation — Chrome
+    // drops it when you leave keyboard.html for block-studio.html (or
+    // back). What CAN be shared is the *device*: Chrome remembers hubs
+    // you've granted (navigator.bluetooth.getDevices), so the other page
+    // can reconnect to the exact same hub with no picker and no SCAN.
+    // The hub id/name are saved on every successful connect.
+    static LAST_HUB_KEY = 'spike_last_hub';
+    _rememberDevice() {
+      try {
+        if (!this._device) return;
+        localStorage.setItem(WebSpikeHub.LAST_HUB_KEY, JSON.stringify({
+          id: this._device.id || this.connectedName,
+          name: this.connectedName || 'Hub',
+        }));
+      } catch (e) {}
+    }
+    rememberedHub() {
+      try { return JSON.parse(localStorage.getItem(WebSpikeHub.LAST_HUB_KEY) || 'null'); }
+      catch (e) { return null; }
+    }
+    // The last hub, as a list entry the pages can show, or null.
+    async getRememberedDevice() {
+      if (!WebSpikeHub.supported() || !navigator.bluetooth.getDevices) return null;
+      const saved = this.rememberedHub();
+      if (!saved) return null;
+      try {
+        const list = await navigator.bluetooth.getDevices();
+        const dev = list.find(d => d.id === saved.id);
+        if (!dev) return null;
+        return {
+          id: dev.id || saved.id,
+          name: dev.name || saved.name || 'Hub',
+          kind: (dev.name || '').toLowerCase().indexOf('spike') >= 0 ? 'spike' : 'hub',
+          is_prime: true,
+        };
+      } catch (e) { return null; }
+    }
+    // Point this hub at the remembered device (no picker). Call
+    // connect() after this, exactly like after pickDevice().
+    async useRememberedDevice() {
+      if (!WebSpikeHub.supported() || !navigator.bluetooth.getDevices) {
+        throw new Error('This browser cannot list remembered devices — SCAN to pick the hub.');
+      }
+      const saved = this.rememberedHub();
+      if (!saved) throw new Error('No hub remembered yet — SCAN once, then both pages will remember it.');
+      const list = await navigator.bluetooth.getDevices();
+      const dev = list.find(d => d.id === saved.id);
+      if (!dev) throw new Error('Last hub (' + (saved.name || 'Hub') + ') not found — SCAN to pick it again.');
+      this._device = dev;
+      this.connectedName = dev.name || saved.name || 'Hub';
+      this._device.addEventListener('gattserverdisconnected',
+        () => this._onGattDisconnected());
+      return {
+        id: this._device.id || saved.id,
+        name: this.connectedName,
+        kind: this.connectedName.toLowerCase().indexOf('spike') >= 0 ? 'spike' : 'hub',
+        is_prime: true,
+      };
+    }
+
     // ----- connect -----------------------------------------------------
     async connect() {
       await this.disconnect();
@@ -246,6 +307,7 @@
       this._connected = true;
       this._bridgeLoaded = false;
       this._pending = {};
+      this._rememberDevice();  // so the other page can reconnect to this hub
 
       if (this._protocol === 'prime') {
         const ok = await this._prepareBridge();
