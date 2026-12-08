@@ -116,7 +116,9 @@
 
   <!-- Log -->
   <div class="card" id="cardLog">
-    <div class="card-title">▸▸  LIVE LOG  (terminal output)</div>
+    <div class="card-title" style="display:flex;align-items:center;gap:8px">▸▸  LIVE LOG  (terminal output)
+      <button class="btn" id="logDownloadBtn" title="Download the whole terminal log as a text file" style="margin-left:auto">⬇ Download log</button>
+    </div>
     <div class="log" id="log">Ready. Click SCAN to find your Hub.</div>
   </div>
 </div>
@@ -194,8 +196,8 @@
 </div>
 
 <!-- ============================== SCRIPTS =========================== -->
-<script src="js/config.js?v=6"></script>
-<script src="js/hub/spike-hub.js?v=6"></script>
-<script type="module" src="js/pages/keyboard.js?v=5"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/hub/spike-hub.js?v=7"></script>
+<script type="module" src="js/pages/keyboard.js?v=6"></script>
 </body>
 </html>
