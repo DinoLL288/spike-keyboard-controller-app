@@ -207,6 +207,7 @@ class SpikeGui:
         self._battery_temp: int | None = None
         self._motors_attached: dict[str, int] = {}
         self.hub.on_state = self._on_hub_state
+        self.hub.on_disconnect = self._on_hub_disconnected
 
         self._pad_held: set[str] = set()
         self._phys_keys: set[str] = set()
@@ -896,6 +897,17 @@ class SpikeGui:
         now = time.monotonic()
         dt = now - self._last_tick
         self._last_tick = now
+        # Silent-drop watchdog: the bridge sends state: ~1x/second, so if
+        # we're "connected" but nothing has arrived for a while, the link
+        # is dead even if Bleak never fired its disconnect callback.
+        try:
+            if self.connected and self.hub.is_connected:
+                age = self.hub.last_state_age_s
+                if age is not None and age > config.LINK_WATCHDOG_SECONDS:
+                    self.hub.note_link_lost(
+                        f"no state from hub for {age:.0f}s")
+        except Exception:
+            pass
         try:
             driving = bool(self._last_axis and self._last_axis != (0, 0, 0))
         except Exception:
@@ -946,6 +958,46 @@ class SpikeGui:
                 self._stats_visible = False
                 self._ctl_tab.lift()
                 self._paint_tabbar()
+
+    def _on_hub_disconnected(self, reason: str = "") -> None:
+        """BLE link dropped unexpectedly. Runs on the event loop, so do UI
+        work via root.after. Motors are already stopped by the drop; try
+        one auto-reconnect, then leave the user on CONNECT if that fails."""
+        def _ui():
+            self.connected = False
+            self._last_axis = None
+            self._pad_held = set()
+            self._phys_keys = set()
+            try:
+                self._set_status("DISCONNECTED", RED)
+            except Exception:
+                pass
+            self._log("Hub disconnected unexpectedly — trying to reconnect…")
+            self.loop.create_task(self._attempt_reconnect())
+        try:
+            self.root.after(0, _ui)
+        except Exception:
+            _ui()
+
+    async def _attempt_reconnect(self) -> None:
+        await asyncio.sleep(2)
+        if self.connected:
+            return
+        self._log("Reconnecting…")
+        try:
+            ok = await self.hub.reconnect()
+        except Exception as exc:
+            self._log(f"Reconnect failed: {exc}")
+            return
+        if ok:
+            self.connected = True
+            self._log("Reconnected — drive again to move.")
+            try:
+                self._set_status("CONNECTED", GREEN)
+            except Exception:
+                pass
+        else:
+            self._log("Could not reconnect — press CONNECT to try again.")
 
     def _on_hub_state(self, state: dict) -> None:
         """Live 1 Hz telemetry from the hub bridge: battery + motor angles.

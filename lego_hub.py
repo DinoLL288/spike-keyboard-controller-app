@@ -31,6 +31,7 @@ from __future__ import annotations
 import asyncio
 import binascii
 import struct
+import time
 from typing import Callable, Optional
 
 from bleak import BleakClient, BleakScanner
@@ -251,6 +252,13 @@ class LegoSpikeHub:
         self._motors: dict[str, int] = {}
         # Optional callback -> GUI, fired when the attach report arrives.
         self.on_attach = None
+        # Optional callback -> GUI, fired when the BLE link drops unexpectedly.
+        # Previously nothing was registered with Bleak, so a random drop left
+        # _connected True and drive commands silently vanished.
+        self.on_disconnect = None
+        self._last_device = None
+        self._last_state_at: Optional[float] = None
+        self._drop_reported = False
         # Live hub telemetry from the bridge ({port: angle}, "b": battery %,
         # "t": temperature). Updated ~1 Hz while the bridge runs.
         self._state: dict = {}
@@ -264,6 +272,29 @@ class LegoSpikeHub:
     @property
     def is_connected(self) -> bool:
         return self._connected
+
+    @property
+    def last_state_age_s(self) -> Optional[float]:
+        """Seconds since the last state: report from the bridge (~1 Hz).
+        None if no report has arrived yet."""
+        if self._last_state_at is None:
+            return None
+        return time.monotonic() - self._last_state_at
+
+    def note_link_lost(self, reason: str) -> None:
+        """Mark the link dead once, log it, and tell the GUI. Safe to call
+        from the GUI's 1-second tick (silent-drop watchdog) or from Bleak."""
+        if self._drop_reported:
+            return
+        self._drop_reported = True
+        self._connected = False
+        self._log.info(f"Hub disconnected unexpectedly: {reason}")
+        cb = getattr(self, "on_disconnect", None)
+        if cb is not None:
+            try:
+                cb(reason)
+            except Exception:
+                pass
 
     @property
     def protocol(self) -> Optional[str]:
@@ -348,7 +379,14 @@ class LegoSpikeHub:
 
     async def _do_connect(self, device: BLEDevice) -> bool:
         try:
-            self._client = BleakClient(device, timeout=config.CONNECT_TIMEOUT)
+            self._last_device = device
+            self._drop_reported = False
+            self._last_state_at = None
+            self._client = BleakClient(
+                device,
+                disconnected_callback=self._on_ble_disconnect,
+                timeout=config.CONNECT_TIMEOUT,
+            )
             await self._client.connect()
 
             services = self._client.services
@@ -391,6 +429,21 @@ class LegoSpikeHub:
             self._log.info(f"Could not connect to the Hub. ({exc})")
             await self._force_cleanup()
             return False
+
+    def _on_ble_disconnect(self, _client) -> None:
+        """Bleak calls this when the link drops for any reason. It runs on
+        the event loop, so it only flags the drop — the GUI (via
+        on_disconnect) does the UI work on the main thread."""
+        if not self._connected:
+            return
+        self.note_link_lost("Bluetooth link dropped")
+
+    async def reconnect(self) -> bool:
+        """Reconnect to the last hub (re-installs the bridge). Returns True
+        on success. Motors stay stopped until the user drives again."""
+        if self._last_device is None:
+            return False
+        return await self.connect(self._last_device)
 
     def _discover_chars(self, services) -> None:
         self._hub_char = None
@@ -491,6 +544,7 @@ class LegoSpikeHub:
             elif len(key) == 1 and key in "ABCDEF":
                 state[key] = value
         self._state = state
+        self._last_state_at = time.monotonic()
         cb = getattr(self, "on_state", None)
         if cb is not None:
             try:
@@ -541,8 +595,15 @@ class LegoSpikeHub:
                 continue
             try:
                 await self._write_frame(item)
-            except Exception:
-                pass
+            except Exception as exc:
+                # A write to a dead link used to be swallowed here forever.
+                # If the client is gone, stop pretending we're connected.
+                try:
+                    if self._client is not None and not self._client.is_connected:
+                        self.note_link_lost(f"motor write failed ({exc})")
+                        break
+                except Exception:
+                    pass
 
     def _write_packet_size(self) -> int:
         """Max bytes we can put in a single BLE write to the hub."""
@@ -758,6 +819,9 @@ class LegoSpikeHub:
         right_speed = self._encode_speed(right_speed)
         back_speed = self._encode_speed(back_speed) if back_speed is not None else 0
         if not self._connected or not self._protocol:
+            return
+        if self._client is not None and not self._client.is_connected:
+            self.note_link_lost("drive called while BLE link was down")
             return
 
         profile = self._profile
