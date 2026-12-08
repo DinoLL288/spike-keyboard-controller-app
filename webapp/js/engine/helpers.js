@@ -11,7 +11,7 @@
 
 import {
   DEG_PER_CM, BLOCK_MAP, HAT_TYPES, CBLOCK_TYPES, ALT_TYPES, FIELD_MAP,
-} from './constants.js?v=2';
+} from './constants.js?v=3';
 
 // -------------------------------------------------------------------
 // Blockly JSON helpers

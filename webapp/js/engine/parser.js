@@ -9,7 +9,7 @@
 // web Block Studio engine can be understood one concern at a time.
 // ---------------------------------------------------------------------
 
-import { _chainFrom, _singleToModel } from './helpers.js?v=2';
+import { _chainFrom, _singleToModel } from './helpers.js?v=3';
 
 // -------------------------------------------------------------------
 // Workspace JSON -> { scripts: [[block, ...], ...] }
