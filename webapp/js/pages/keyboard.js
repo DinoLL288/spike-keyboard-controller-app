@@ -448,6 +448,8 @@ async function doConnect() {
   bump('connect_attempts'); $('connectBtn').disabled = true; $('scanBtn').disabled = true;
   $('status').textContent = 'CONNECTING...'; $('status').style.color = 'var(--amber)'; $('led').style.color = 'var(--amber)';
   try {
+    // Remembered hub (e.g. from Block Studio): point the hub at it first.
+    if (!hub._device) { try { await hub.useRememberedDevice(); } catch (e) {} }
     await hub.connect();
     connected = true; connectName = hub.connectedName || selectedDev.name;
     bump('connect_ok'); log('Connected to ' + connectName + ' · protocol ' + hub.protocol, 'ok');
@@ -484,6 +486,25 @@ hub.onReconnect = () => {
   log('Reconnected — drive again to move.', 'ok');
 };
 hub.onAttach = (dm) => { Object.keys(motors).forEach(k=>delete motors[k]); Object.assign(motors,dm); bump('motor_checks'); renderMotorCheck(); };
+
+// ----- shared hub --------------------------------------------------------
+// If this browser already connected to a hub (on this page or on Block
+// Studio), show that same hub here — press CONNECT, no SCAN needed.
+// A live connection can't survive switching pages, so this reconnects
+// to the exact same hub; that's the closest the browser allows.
+(async function offerRememberedHub() {
+  try {
+    const dev = await hub.getRememberedDevice();
+    if (!dev) return;
+    // Point the hub at the remembered device so CONNECT works as-is.
+    try { await hub.useRememberedDevice(); } catch (e) { return; }
+    if (!devices.find(d => d.id === dev.id)) devices.push(dev);
+    selectedDev = devices.find(d => d.id === dev.id) || dev;
+    renderDevList();
+    $('connectBtn').disabled = false;
+    log('Last hub found: ' + dev.name + ' — press CONNECT, no SCAN needed. (Same hub as Block Studio.)', 'ok');
+  } catch (e) {}
+})();
 hub.onState = (st) => {
   if (typeof st.battery === 'number') { battery = st.battery; maxstat('max_battery', st.battery); }
   if (typeof st.temperature === 'number') batteryTemp = st.temperature;

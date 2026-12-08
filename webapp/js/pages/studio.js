@@ -213,6 +213,9 @@ const py = {
   start_connect: async () => {
     await __guarded(async () => {
       try {
+        // If this page hasn't picked a device yet, use the hub the
+        // Keyboard Controller page already connected to, if there is one.
+        if (!hub._device) { try { await hub.useRememberedDevice(); } catch (e) {} }
         await hub.connect();
         log.info('connect: success');
         window.__connPush('connect', 'connected: ' + (hub.connectedName || 'Hub'));
@@ -956,6 +959,22 @@ function openConn() {
   refreshHeader();
   // Web Bluetooth has no passive scan: the chooser opens only from a real
   // click on Scan below, so never auto-scan here.
+  // But the SAME hub can be offered without a scan: if the Keyboard
+  // Controller page already connected to a hub, Chrome remembers it, so
+  // show it here pre-selected — press Connect, no SCAN needed. A live
+  // connection can't survive switching pages, so this reconnects to the
+  // exact same hub; that's the closest the browser allows.
+  (async () => {
+    try {
+      const dev = await hub.getRememberedDevice();
+      if (!dev || hub.is_connected) return;
+      try { await hub.useRememberedDevice(); } catch (e) { return; }
+      __selId = dev.id;
+      renderList([dev]);
+      setStatus('Last hub found: ' + dev.name + ' — press Connect, no SCAN needed. (Same hub as Keyboard Controller.)');
+      log.info('conn: remembered hub offered', dev);
+    } catch (e) {}
+  })();
 }
 function closeConn() {
   document.getElementById('connOverlay').classList.add('hidden');
