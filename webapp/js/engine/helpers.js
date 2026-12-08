@@ -11,7 +11,7 @@
 
 import {
   DEG_PER_CM, BLOCK_MAP, HAT_TYPES, CBLOCK_TYPES, ALT_TYPES, FIELD_MAP,
-} from './constants.js';
+} from './constants.js?v=2';
 
 // -------------------------------------------------------------------
 // Blockly JSON helpers
@@ -382,7 +382,19 @@ function _singleToModel(blk) {
     if (String(_field(fields, 'DIRECTION', 'shortest')).toLowerCase() === 'counterclockwise') b.params.reverse = true;
   } else if (btype === 'keyboard_drive_wasd') {
     b.params.speed = _numFloat(_field(fields, 'SPEED', 50));
+    // New fields; old saves only have SPEED (and maybe PAIR), so every
+    // one of these falls back to the old behaviour when it is missing.
+    const turn = _field(fields, 'TURN', null);
+    b.params.turn = (turn === null || turn === '') ? null : _numFloat(turn);
+    const rev = _field(fields, 'REVSPEED', null);
+    b.params.revspeed = (rev === null || rev === '') ? null : _numFloat(rev);
+    b.params.left = String(_field(fields, 'LEFT', '') || '').toUpperCase();
+    b.params.right = String(_field(fields, 'RIGHT', '') || '').toUpperCase();
     b.params.pair = String(_field(fields, 'PAIR', 'AB'));
+    const isTrue = (v) => String(v).toUpperCase() === 'TRUE';
+    b.params.revleft = isTrue(_field(fields, 'REVLEFT', 'FALSE'));
+    b.params.revright = isTrue(_field(fields, 'REVRIGHT', 'FALSE'));
+    b.params.keys = String(_field(fields, 'KEYS', 'both') || 'both').toLowerCase();
   } else if (btype === 'flippermotor_motorStartDirection') {
     b.params.port = String(_inputVal(blk, 'PORT', 'A'));
     if (String(_inputVal(blk, 'DIRECTION', 'clockwise')) === 'counterclockwise') b.params.reverse = true;

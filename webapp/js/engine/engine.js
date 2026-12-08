@@ -11,9 +11,9 @@
 // web Block Studio engine can be understood one concern at a time.
 // ---------------------------------------------------------------------
 
-import { _hubDistance, _mmToUnit } from './helpers.js';
-import { DEG_PER_CM, COLOR_NAMES, MOTOR_DEG_PER_SEC } from './constants.js';
-import { normKey } from './parser.js';
+import { _hubDistance, _mmToUnit } from './helpers.js?v=2';
+import { DEG_PER_CM, COLOR_NAMES, MOTOR_DEG_PER_SEC } from './constants.js?v=2';
+import { normKey } from './parser.js?v=2';
 
 function pct(value) {
   const n = Math.round(parseFloat(value));
@@ -244,20 +244,38 @@ class Engine {
       await this._driveUntil(l, r, Math.abs(target), token);
     } else if (op === 'drive_wasd') {
       const speed = pct(p.speed != null ? p.speed : 50);
-      const ports = this._pairPorts(p.pair);
+      // Turn / reverse speeds fall back to the forward speed, so old
+      // programs (SPEED only) drive exactly like they used to.
+      const turn = pct(p.turn != null && p.turn !== '' ? p.turn : speed);
+      const rev = pct(p.revspeed != null && p.revspeed !== '' ? p.revspeed : speed);
+      // Motors: LEFT/RIGHT if set, otherwise the old PAIR field (AB/CD/EF).
+      let ports = null;
+      if (p.left && p.right) ports = [String(p.left).toUpperCase(), String(p.right).toUpperCase()];
+      else ports = this._pairPorts(p.pair);
+      const revLeft = !!p.revleft, revRight = !!p.revright;
+      // Which keys drive: WASD, arrows, or both (default). Space = stop.
+      const keys = String(p.keys || 'both').toLowerCase();
+      const fwd = keys === 'arrows' ? ['up'] : keys === 'wasd' ? ['w'] : ['w', 'up'];
+      const back = keys === 'arrows' ? ['down'] : keys === 'wasd' ? ['s'] : ['s', 'down'];
+      const leftKeys = keys === 'arrows' ? ['left'] : keys === 'wasd' ? ['a'] : ['a', 'left'];
+      const rightKeys = keys === 'arrows' ? ['right'] : keys === 'wasd' ? ['d'] : ['d', 'right'];
+      const has = (list) => list.some((k) => this.pressed.has(k));
       while (this.running && !this._stop && !(token && token.cancelled)) {
         let l = 0, r = 0;
-        if (this.pressed.has('w')) { l = speed; r = speed; }
-        if (this.pressed.has('s')) { l = -speed; r = -speed; }
-        if (this.pressed.has('a')) l -= speed;
-        if (this.pressed.has('d')) r -= speed;
+        if (has(fwd)) { l = speed; r = speed; }
+        if (has(back)) { l = -rev; r = -rev; }
+        if (has(leftKeys)) l -= turn;
+        if (has(rightKeys)) r -= turn;
+        if (this.pressed.has('space')) { l = 0; r = 0; }  // handbrake
         l = Math.max(-100, Math.min(100, l));
         r = Math.max(-100, Math.min(100, r));
         if (ports) {
-          await hub.startMotor(ports[0], l);
-          await hub.startMotor(ports[1], -r);
+          // Right motor is mounted opposite, so it gets -r by default;
+          // the reverse checkboxes flip each motor on top of that.
+          await hub.startMotor(ports[0], revLeft ? -l : l);
+          await hub.startMotor(ports[1], revRight ? r : -r);
         } else {
-          await hub.drive(l, r);
+          await hub.drive(revLeft ? -l : l, revRight ? -r : r);
         }
         await sleepMs(50);
       }

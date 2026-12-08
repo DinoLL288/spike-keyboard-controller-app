@@ -381,16 +381,31 @@ Blockly.Blocks['keyboard_key_is_pressed'] = {
 
 Blockly.Blocks['keyboard_drive_wasd'] = {
   init: function() {
+    const motorOpts = [['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D'], ['E', 'E'], ['F', 'F']];
     this.appendDummyInput().appendField('drive with WASD, speed')
       .appendField(new Blockly.FieldNumber(50, 0, 100, 1), 'SPEED')
-      .appendField('motors')
+      .appendField('turn')
+      .appendField(new Blockly.FieldNumber(50, 0, 100, 1), 'TURN')
+      .appendField('reverse speed')
+      .appendField(new Blockly.FieldNumber(50, 0, 100, 1), 'REVSPEED');
+    this.appendDummyInput().appendField('left motor')
+      .appendField(new Blockly.FieldDropdown(motorOpts), 'LEFT')
+      .appendField('right motor')
+      .appendField(new Blockly.FieldDropdown(motorOpts), 'RIGHT');
+    this.appendDummyInput().appendField('reverse left')
+      .appendField(new Blockly.FieldCheckbox('FALSE'), 'REVLEFT')
+      .appendField('reverse right')
+      .appendField(new Blockly.FieldCheckbox('FALSE'), 'REVRIGHT');
+    this.appendDummyInput().appendField('keys')
       .appendField(new Blockly.FieldDropdown([
-        ['A + B', 'AB'], ['C + D', 'CD'], ['E + F', 'EF'],
-      ]), 'PAIR');
+        ['WASD + arrows', 'both'], ['WASD only', 'wasd'], ['Arrows only', 'arrows'],
+      ]), 'KEYS')
+      .appendField('(Space = stop)');
+    this.getField('RIGHT').setValue('B');  // default pair A + B, like the old block
     this.setPreviousStatement(true);
     this.setNextStatement(true);
     this.setColour(C.keyboard);
-    this.setTooltip('Drive using W/A/S/D keys. Choose which two motors steer.');
+    this.setTooltip('Drive using W/A/S/D (and/or arrow) keys. Set forward, turn and reverse speeds, pick each motor, and flip a motor if it runs backwards. Hold Space to stop.');
   }
 };
 
