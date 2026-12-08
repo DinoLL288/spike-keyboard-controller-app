@@ -68,6 +68,12 @@ const CONFIG = {
 
   CONNECT_TIMEOUT: 10000,
   SCAN_TIMEOUT: 5000,
+  // Link watchdog: the bridge sends a state: report ~1x/second, so silence
+  // longer than this means the link is dead even if the browser never fired
+  // gattserverdisconnected. Auto-reconnect tries, with these delays (ms).
+  LINK_SILENCE_MS: 6000,
+  RECONNECT_ATTEMPTS: 3,
+  RECONNECT_DELAYS_MS: [1500, 3000, 5000],
 };
 
 // On-hub Python "motor bridge" script (identical to config.py).

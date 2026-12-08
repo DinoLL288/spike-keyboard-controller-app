@@ -173,7 +173,17 @@
       this.onLog = null;
       this.onAttach = null;
       this.onState = null;
+      // Fired when the link drops unexpectedly (NOT on a manual disconnect).
+      // Pages already set this — it was never called before this fix.
+      this.onDisconnect = null;
+      // Fired after a successful auto-reconnect.
+      this.onReconnect = null;
       this._lastMotorSpeed = {};  // port letter -> signed speed
+      // Link watchdog: last time anything arrived from the hub.
+      this._lastRxAt = 0;
+      this._watchdog = null;
+      this._reconnecting = false;
+      this._manualDisconnect = false;
     }
 
     get is_connected() { return this._connected; }
@@ -203,6 +213,10 @@
       this._device = await navigator.bluetooth.requestDevice(options);
       const name = this._device.name || 'Hub';
       this.connectedName = name;
+      // The browser fires this when the link drops — previously nobody
+      // listened, so a random drop left the page thinking it was connected.
+      this._device.addEventListener('gattserverdisconnected',
+        () => this._onGattDisconnected());
       return {
         id: this._device.id || name,
         name: name,
@@ -215,6 +229,9 @@
     async connect() {
       await this.disconnect();
       if (!this._device) throw new Error('Scan first');
+      this._manualDisconnect = false;
+      this._lastMotorSpeed = {};  // bridge reloaded = motors at 0, forget old speeds
+      this._lastRxAt = Date.now();
       this.onLogInfo('Connecting...');
       this._server = await timedout(
         this._device.gatt.connect(), C.CONNECT_TIMEOUT);
@@ -237,7 +254,72 @@
       } else {
         this.onLogInfo(`Connected to ${this.connectedName || 'Hub'} (LWP3)`);
       }
+      this._lastRxAt = Date.now();
+      this._startWatchdog();
       return true;
+    }
+
+    // ----- link watchdog + auto-reconnect ------------------------------
+    // The bridge sends state: ~1x/second, and every bridge reply is a
+    // frame, so silence means the link is dead even when the browser
+    // never fires gattserverdisconnected (range, hub sleep, interference).
+    _noteRx() { this._lastRxAt = Date.now(); }
+    _startWatchdog() {
+      this._stopWatchdog();
+      this._watchdog = setInterval(() => {
+        if (!this._connected || this._reconnecting || !this._bridgeLoaded) return;
+        if (Date.now() - this._lastRxAt > (C.LINK_SILENCE_MS || 6000)) {
+          this._handleUnexpectedDisconnect(
+            'no data from hub for ' + Math.round((C.LINK_SILENCE_MS || 6000) / 1000) +
+            's — link looks dead (bridge sends state ~1x/second)');
+        }
+      }, 1000);
+    }
+    _stopWatchdog() {
+      if (this._watchdog) { clearInterval(this._watchdog); this._watchdog = null; }
+    }
+    _onGattDisconnected() {
+      if (this._manualDisconnect || this._reconnecting) return;
+      if (!this._connected) return;
+      this._handleUnexpectedDisconnect('Bluetooth link dropped (gattserverdisconnected)');
+    }
+    async _handleUnexpectedDisconnect(reason) {
+      if (this._reconnecting) return;
+      this._reconnecting = true;
+      this._stopWatchdog();
+      this._connected = false;
+      // Motors are stopped on the hub side by the drop itself, but the app
+      // must forget its last speeds — otherwise the dedup in drive() would
+      // swallow the first command after a reconnect.
+      this._lastMotorSpeed = {};
+      for (const key of Object.keys(this._pending)) {
+        try { clearTimeout(this._pending[key].timer); } catch (e) {}
+      }
+      this._pending = {};
+      this.onLogInfo('Hub disconnected unexpectedly: ' + reason);
+      if (this.onDisconnect) { try { this.onDisconnect(); } catch (e) {} }
+      // Auto-reconnect, reusing the picked device (no new chooser popup).
+      // Motors stay stopped until the user drives again — safe, not a resume.
+      const attempts = C.RECONNECT_ATTEMPTS || 3;
+      const delays = C.RECONNECT_DELAYS_MS || [1500, 3000, 5000];
+      for (let i = 0; i < attempts; i++) {
+        await sleep(delays[i] || 3000);
+        if (this._manualDisconnect) break;
+        this.onLogInfo('Reconnecting… attempt ' + (i + 1) + '/' + attempts);
+        try {
+          await this.connect();
+          this._reconnecting = false;
+          this.onLogInfo('Reconnected to ' + (this.connectedName || 'Hub') + ' — drive again to move.');
+          if (this.onReconnect) { try { this.onReconnect(); } catch (e) {} }
+          return true;
+        } catch (e) {
+          this.onLogInfo('Reconnect attempt ' + (i + 1) + ' failed: ' + (e && e.message || e));
+        }
+      }
+      this._reconnecting = false;
+      if (this._manualDisconnect) return false;
+      this.onLogInfo('Could not reconnect — press CONNECT to try again.');
+      return false;
     }
 
     async _discoverChars() {
@@ -278,6 +360,7 @@
       let payload;
       try { payload = unpackPrimeFrame(frame); } catch (e) { return; }
       if (!payload || !payload.length) return;
+      this._noteRx();
       const msgType = payload[0];
       const pending = this._pending[msgType];
       if (pending) {
@@ -375,6 +458,12 @@
 
     async _writeFrame(data) {
       if (!this._connected) return;
+      // Don't silently swallow writes to a dead link — that was the
+      // "motor randomly disconnects" bug: commands vanished with no error.
+      if (this._device && this._device.gatt && !this._device.gatt.connected) {
+        this._handleUnexpectedDisconnect('write attempted while GATT was disconnected');
+        throw new Error('Bluetooth link dropped');
+      }
       if (this._protocol === 'lwp3' && this._hubChar) {
         await this._hubChar.writeValueWithoutResponse(data);
       } else if (this._protocol === 'prime' && this._rxChar) {
@@ -519,11 +608,16 @@
       }
       this._lastMotorSpeed[letter] = speed;
       if (log) this.onLogInfo(`Motor command: ${letter}=${speed}`);
-      if (this._protocol === 'lwp3') {
-        await this._writeFrame(this._lwp3MotorFrame(letter, speed));
-      } else {
-        const cmd = `1${letter}${speed >= 0 ? '+' : '-'}${String(Math.abs(speed)).padStart(3, '0')}`;
-        await this._writeFrame(this._primeTunnel(new TextEncoder().encode(cmd)));
+      try {
+        if (this._protocol === 'lwp3') {
+          await this._writeFrame(this._lwp3MotorFrame(letter, speed));
+        } else {
+          const cmd = `1${letter}${speed >= 0 ? '+' : '-'}${String(Math.abs(speed)).padStart(3, '0')}`;
+          await this._writeFrame(this._primeTunnel(new TextEncoder().encode(cmd)));
+        }
+      } catch (e) {
+        // Write failed = link is gone. Don't leave the caller thinking it worked.
+        this._handleUnexpectedDisconnect('motor write failed: ' + (e && e.message || e));
       }
     }
 
@@ -558,16 +652,21 @@
       }
       if (toSend.length === 0) return;
 
-      if (this._protocol === 'lwp3') {
-        for (const [port, eff] of toSend) {
-          await this._writeFrame(this._lwp3MotorFrame(port, eff));
+      try {
+        if (this._protocol === 'lwp3') {
+          for (const [port, eff] of toSend) {
+            await this._writeFrame(this._lwp3MotorFrame(port, eff));
+          }
+        } else {
+          const parts = toSend.map(([port, eff]) => {
+            return `${port}${eff >= 0 ? '+' : '-'}${String(Math.abs(eff)).padStart(3, '0')}`;
+          });
+          const cmd = String(parts.length) + parts.join('');
+          await this._writeFrame(this._primeTunnel(new TextEncoder().encode(cmd)));
         }
-      } else {
-        const parts = toSend.map(([port, eff]) => {
-          return `${port}${eff >= 0 ? '+' : '-'}${String(Math.abs(eff)).padStart(3, '0')}`;
-        });
-        const cmd = String(parts.length) + parts.join('');
-        await this._writeFrame(this._primeTunnel(new TextEncoder().encode(cmd)));
+      } catch (e) {
+        this._handleUnexpectedDisconnect('drive write failed: ' + (e && e.message || e));
+        return;
       }
       this.onLogInfo('Motor command: ' +
         toSend.map(([p, eff]) => `${p}=${eff}`).join(' '));
@@ -603,6 +702,10 @@
 
     // ----- disconnect --------------------------------------------------
     async disconnect() {
+      this._manualDisconnect = true;
+      this._stopWatchdog();
+      // NOTE: do not clear _reconnecting here — connect() calls disconnect()
+      // at its start, including during an auto-reconnect.
       if (this._connected) {
         try { await this.drive(0, 0); } catch (e) {}
         await sleep(50);
